@@ -13,25 +13,44 @@ interface WebhookBody {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const body: WebhookBody = await req.json();
+  const rawBody = await req.text();
 
-  for (const event of body.events) {
-    if (event.name !== 'member_added') continue;
-    if (!event.channel.startsWith('presence-waiting-')) continue;
+  const webhookResult = pusherServer.webhook({
+    headers: {
+      'x-pusher-key': req.headers.get('x-pusher-key') ?? '',
+      'x-pusher-signature': req.headers.get('x-pusher-signature') ?? '',
+      'content-type': req.headers.get('content-type') ?? '',
+    },
+    rawBody,
+  });
 
-    const mode = event.channel.replace('presence-waiting-', '') as 'text' | 'video';
-    const userIds = await getPusherChannelUsers(event.channel);
-    const pair = selectPair(userIds);
+  if (!webhookResult.isValid()) {
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
 
-    if (!pair) continue;
+  try {
+    const body: WebhookBody = JSON.parse(rawBody);
 
-    const roomId = crypto.randomUUID();
-    await pusherServer.trigger(event.channel, 'room-ready', {
-      roomId,
-      userId1: pair[0],
-      userId2: pair[1],
-      mode,
-    });
+    for (const event of body.events ?? []) {
+      if (event.name !== 'member_added') continue;
+      if (!event.channel.startsWith('presence-waiting-')) continue;
+
+      const mode = event.channel.replace('presence-waiting-', '') as 'text' | 'video';
+      const userIds = await getPusherChannelUsers(event.channel);
+      const pair = selectPair(userIds);
+
+      if (!pair) continue;
+
+      const roomId = crypto.randomUUID();
+      await pusherServer.trigger(event.channel, 'room-ready', {
+        roomId,
+        userId1: pair[0],
+        userId2: pair[1],
+        mode,
+      });
+    }
+  } catch {
+    return NextResponse.json({ error: 'Processing failed' }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });
