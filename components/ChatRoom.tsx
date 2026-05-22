@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getPusherClient } from '@/lib/pusher-client';
+import { getUserId } from '@/lib/user-id';
 import { useWebRTC } from '@/hooks/useWebRTC';
 import TextChat, { type Message } from '@/components/TextChat';
 import VideoPanel from '@/components/VideoPanel';
@@ -39,7 +40,9 @@ export default function ChatRoom({ roomId, mode, isOfferer }: Props) {
     });
 
     ch.bind('client-partner-left', () => setPartnerLeft(true));
-    ch.bind('pusher:member_removed', () => setPartnerLeft(true));
+    ch.bind('pusher:member_removed', (member: { id: string }) => {
+      if (member.id !== getUserId()) setPartnerLeft(true);
+    });
 
     return () => {
       ch.unbind_all();
