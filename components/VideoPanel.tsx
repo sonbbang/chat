@@ -17,7 +17,11 @@ function VideoEl({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (ref.current) ref.current.srcObject = stream;
+    const video = ref.current;
+    if (video) video.srcObject = stream;
+    return () => {
+      if (video) video.srcObject = null;
+    };
   }, [stream]);
   return (
     <div className="relative flex-1 bg-black rounded-lg overflow-hidden min-h-0">
