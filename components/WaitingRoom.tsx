@@ -1,9 +1,8 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getPusherClient } from '@/lib/pusher-client';
 import { getUserId } from '@/lib/user-id';
-import type { Channel } from 'pusher-js';
 
 interface RoomReadyEvent {
   roomId: string;
@@ -18,19 +17,17 @@ interface Props {
 
 export default function WaitingRoom({ mode }: Props) {
   const router = useRouter();
-  const channelRef = useRef<Channel | null>(null);
 
   useEffect(() => {
     const userId = getUserId();
     const pusher = getPusherClient();
     const channelName = `presence-waiting-${mode}`;
     const channel = pusher.subscribe(channelName);
-    channelRef.current = channel;
 
     channel.bind('room-ready', (data: RoomReadyEvent) => {
       if (data.userId1 !== userId && data.userId2 !== userId) return;
       const offerer = data.userId1 === userId ? '1' : '0';
-      router.push(`/room/${data.roomId}?mode=${data.mode}&offerer=${offerer}`);
+      router.push(`/room/${data.roomId}?mode=${mode}&offerer=${offerer}`);
     });
 
     return () => {
@@ -41,6 +38,8 @@ export default function WaitingRoom({ mode }: Props) {
 
   function handleCancel() {
     const pusher = getPusherClient();
+    const channel = pusher.channel(`presence-waiting-${mode}`);
+    if (channel) channel.unbind_all();
     pusher.unsubscribe(`presence-waiting-${mode}`);
     router.push('/');
   }
