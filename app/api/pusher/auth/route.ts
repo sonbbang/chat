@@ -15,10 +15,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const auth = pusherServer.authorizeChannel(socketId, channel, {
-    user_id: userId,
-    user_info: {},
-  });
+  let auth: ReturnType<typeof pusherServer.authorizeChannel>;
+  try {
+    auth = pusherServer.authorizeChannel(socketId, channel, {
+      user_id: userId,
+      user_info: {},
+    });
+  } catch {
+    return NextResponse.json({ error: 'Authorization failed' }, { status: 500 });
+  }
 
   return NextResponse.json(auth);
 }
